@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PSSM text utilities</title>
+  <link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+  <div class="app">
+    <nav class="nav" aria-label="Tools">
+      <p class="brand">PSSM</p>
+      <h1>Text utilities</h1>
+      <a href="#prepare" data-tool="prepare">Prepare</a>
+      <a href="#series" data-tool="series">Series summary</a>
+      <a href="#kindle" data-tool="kindle">Kindle reading</a>
+      <a href="#translate" data-tool="translate">Precise translation</a>
+    </nav>
+    <main>
+      <div class="board on" id="prepare">
+      <section class="tool" id="captions">
+        <h2>1. YouTube captions</h2>
+        <p class="sub">Timed text from one video, or every video in a playlist. A finished video stays ready for Clip and Beautify on this page.</p>
+        <form class="panel">
+          <div class="grid">
+            <div>
+              <label for="cap-lang">Language</label>
+              <select id="cap-lang">
+                <option value="auto" selected>Auto (best available)</option>
+                <option value="te">Telugu</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div>
+              <label for="cap-engine">If download fails, try</label>
+              <select id="cap-engine">
+                <option value="innertube" selected>Standard</option>
+                <option value="yt-dlp">Alternate method</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="cap-video">Video ID or link</label>
+            <input id="cap-video" type="text" placeholder="e.g. dQw4w9WgXcQ or https://youtu.be/…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="cap-playlist">Playlist ID or link (optional)</label>
+            <input id="cap-playlist" type="text" placeholder="e.g. PLxxxx or a playlist URL" autocomplete="off">
+          </div>
+          <div class="row">
+            <button type="submit">Download captions</button>
+            <span class="status" role="status"></span>
+          </div>
+          <pre class="preview"></pre>
+        </form>
+      </section>
+
+      <section class="tool" id="clip">
+        <h2>2. Clip transcript</h2>
+        <p class="sub">Keep the lines in each span. + adds another span. − removes it. Leave a time blank to keep that side. Times look like 12:40 or 1:02:05.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="clip-file">Transcript</label>
+            <input id="clip-file" name="file" type="file" accept=".txt,.vtt,.srt,.html,.htm,text/plain">
+            <p class="held" id="clip-held" hidden></p>
+          </div>
+          <div class="field" id="clip-ranges"></div>
+          <input id="clip-ranges-json" name="ranges" type="hidden" value="">
+          <div class="row">
+            <button type="submit">Clip</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="tool" id="beautify">
+        <h2>3. Beautify</h2>
+        <p class="sub">Format keeps the spoken words. Beautify shapes them into a reading. A finished clip is used here. Otherwise the original transcript is used.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="beau-file">Captions or transcript</label>
+            <input id="beau-file" name="file" type="file" accept=".txt,.vtt,.srt,.html,.htm,text/plain">
+            <p class="held" id="beau-held" hidden></p>
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="beau-mode">Mode</label>
+              <select id="beau-mode" name="mode">
+                <option value="format">Format</option>
+                <option value="beautify" selected>Beautify</option>
+              </select>
+            </div>
+            <div>
+              <label for="beau-lang">Language</label>
+              <select id="beau-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+            <div>
+              <label for="beau-start">Start time</label>
+              <input id="beau-start" name="start" type="text" placeholder="optional" autocomplete="off">
+            </div>
+            <div>
+              <label for="beau-end">End time</label>
+              <input id="beau-end" name="end" type="text" placeholder="optional" autocomplete="off">
+            </div>
+          </div>
+          <div class="field">
+            <label for="beau-speaker">Speaker <span>(optional)</span></label>
+            <input id="beau-speaker" name="speaker" type="text" autocomplete="off">
+          </div>
+          <div class="row">
+            <button type="submit">Prepare</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+      </div>
+
+      <section class="tool" id="series">
+        <h2>Series summary</h2>
+        <div class="tabs" role="tablist" aria-label="Summary">
+          <button type="button" class="tab on" data-kind="series" role="tab">Series</button>
+          <button type="button" class="tab" data-kind="qlu" role="tab">QLU</button>
+        </div>
+        <p class="sub" id="series-sub">Rephrases each session into a reading and keeps the original context. Length follows the session. Add the transcripts in class order.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="series-files">Transcripts, in class order</label>
+            <input id="series-files" name="files" type="file" accept=".txt,.vtt,.srt,text/plain" multiple>
+          </div>
+          <div class="field">
+            <p class="hint">Start and end for each file. + adds another span. − removes it.</p>
+            <div id="series-ranges"></div>
+            <input id="series-ranges-json" name="ranges" type="hidden" value="">
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="series-title">Title</label>
+              <input id="series-title" name="title" type="text" placeholder="Series title" autocomplete="off">
+            </div>
+            <div>
+              <label for="series-lang">Language</label>
+              <select id="series-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit">Summarize</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="tool" id="kindle">
+        <h2>Kindle reading</h2>
+        <p class="sub">Rephrase an HTML reading with a heading for each teaching. Every concept stays. English or Hindi translates; original keeps the source language.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="kindle-file">HTML reading</label>
+            <input id="kindle-file" name="file" type="file" accept=".html,.htm,.txt,.vtt,.srt,text/html">
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="kindle-title">Title <span>(optional)</span></label>
+              <input id="kindle-title" name="title" type="text" placeholder="e.g. Morning class" autocomplete="off">
+            </div>
+            <div>
+              <label for="kindle-lang">Language</label>
+              <select id="kindle-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+            <div>
+              <label for="kindle-start">Start time</label>
+              <input id="kindle-start" name="start" type="text" placeholder="optional" autocomplete="off">
+            </div>
+            <div>
+              <label for="kindle-end">End time</label>
+              <input id="kindle-end" name="end" type="text" placeholder="optional" autocomplete="off">
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit">Shape the reading</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="tool" id="translate">
+        <h2>Precise translation</h2>
+        <p class="sub">Keep the headings, paragraphs, and lists. Each sentence follows the source. Choose English, Hindi, or Telugu.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="tr-file">HTML reading</label>
+            <input id="tr-file" name="file" type="file" accept=".html,.htm,.txt,.vtt,.srt,text/html">
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="tr-title">Title <span>(optional)</span></label>
+              <input id="tr-title" name="title" type="text" placeholder="e.g. Morning class" autocomplete="off">
+            </div>
+            <div>
+              <label for="tr-lang">Language</label>
+              <select id="tr-lang" name="lang">
+                <option value="en" selected>English</option>
+                <option value="hi">Hindi</option>
+                <option value="te">Telugu</option>
+              </select>
+            </div>
+            <div>
+              <label for="tr-start">Start time</label>
+              <input id="tr-start" name="start" type="text" placeholder="optional" autocomplete="off">
+            </div>
+            <div>
+              <label for="tr-end">End time</label>
+              <input id="tr-end" name="end" type="text" placeholder="optional" autocomplete="off">
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit">Translate</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

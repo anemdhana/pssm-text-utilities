@@ -1,0 +1,228 @@
+"""Call the caption downloader and the self-knowledge reading tools."""
+
+from __future__ import annotations
+
+import os
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "out"
+SELF_SCRIPTS = ROOT.parent / "pssm-self-knowledge" / "scripts"
+NEWS_SCRIPTS = ROOT.parent / "qlu-newsletter-tools" / "scripts"
+
+for folder in (SELF_SCRIPTS, NEWS_SCRIPTS, ROOT / "scripts"):
+    if folder.is_dir() and str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+
+
+def load_env() -> None:
+    path = ROOT / ".env"
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def _need(folder: Path, label: str) -> None:
+    if not folder.is_dir():
+        raise RuntimeError(f"Could not find {label} at {folder}. Keep this project beside it.")
+
+
+def run_captions(payload: dict) -> dict:
+    _need(NEWS_SCRIPTS, "qlu-newsletter-tools")
+    from download_youtube_captions import (
+        captions_as_text,
+        download_playlist,
+        fetch_captions_yt_dlp,
+        fetch_video_title,
+        fetch_youtube_captions,
+        parse_playlist_id,
+        parse_youtube_id,
+        safe_caption_filename,
+    )
+
+    lang = payload.get("lang") or "auto"
+    if lang not in ("te", "en", "auto"):
+        raise ValueError("Language must be auto, Telugu, or English.")
+    engine = payload.get("engine") or "innertube"
+    if engine not in ("innertube", "yt-dlp"):
+        raise ValueError("Choose the standard download or the alternate method.")
+    playlist = (payload.get("playlist") or "").strip()
+    video = (payload.get("video") or "").strip()
+    OUT.mkdir(parents=True, exist_ok=True)
+    folder_tag = lang if lang != "auto" else "auto"
+    try:
+        if playlist:
+            playlist_id = parse_playlist_id(playlist)
+            if not playlist_id:
+                raise ValueError("Enter a YouTube playlist ID or URL.")
+            out_dir = OUT / f"{playlist_id}-{folder_tag}-captions"
+            zip_path = download_playlist(playlist, lang, engine, out_dir, int(payload.get("maxVideos") or 80))
+            zip_name = f"{playlist_id}-{folder_tag}-captions.zip"
+            dest = OUT / zip_name
+            src = Path(zip_path)
+            if src.resolve() != dest.resolve():
+                dest.write_bytes(src.read_bytes())
+            return {
+                "ok": True,
+                "downloadUrl": f"/download/{urllib.parse.quote(dest.name)}",
+                "filename": dest.name,
+                "message": f"Playlist zip ready: {dest.name}",
+            }
+        if not video:
+            raise ValueError("Enter a video or a playlist.")
+        video_id = parse_youtube_id(video)
+        if not video_id:
+            raise ValueError("Enter a YouTube video ID or URL.")
+        title = fetch_video_title(video_id)
+        if engine == "yt-dlp":
+            cues, used_lang = fetch_captions_yt_dlp(video_id, lang, ROOT / ".yt-dlp-cache" / video_id)
+        else:
+            cues, used_lang = fetch_youtube_captions(video_id, lang)
+        text = captions_as_text(cues)
+        if title and title != video_id:
+            text = (
+                f"# {title}\n"
+                f"# https://www.youtube.com/watch?v={video_id}\n"
+                f"# language={used_lang}\n\n"
+                f"{text}"
+            )
+        filename = safe_caption_filename(None, video_id, title, used_lang)
+        dest = OUT / filename
+        dest.write_text(text, encoding="utf-8", newline="\n")
+        return {
+            "ok": True,
+            "downloadUrl": f"/download/{urllib.parse.quote(filename)}",
+            "filename": filename,
+            "preview": "\n".join(text.splitlines()[:12]),
+            "message": f"Downloaded {len(cues)} caption lines ({used_lang}).",
+        }
+    except SystemExit as exc:
+        raise ValueError(str(exc) if exc.args else "Caption download failed.") from exc
+
+
+def _clip_named(name: str, text: str, start: str, end: str) -> str:
+    from clip_transcript import clip_transcript
+
+    try:
+        return clip_transcript(text, start, end)
+    except ValueError as exc:
+        raise ValueError(f"{name}: {exc}") from exc
+
+
+def run_clip(name: str, text: str, start: str, end: str, ranges: list[dict] | None = None) -> dict:
+    clipped = _clip_file(name, text, ranges, start, end)
+    stem = Path(name).stem or "transcript"
+    filename = f"{stem}-clip.txt"
+    return {
+        "ok": True,
+        "message": "Clip ready.",
+        "files": [{"filename": filename, "text": clipped}],
+    }
+
+
+def run_beautify(name: str, text: str, *, mode: str, lang: str, speaker: str, start: str, end: str) -> dict:
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError, beautify_downloads
+
+    body = _clip_named(name, text, start, end)
+    try:
+        pages = beautify_downloads(
+            body,
+            name or "reading.txt",
+            mode=mode or "beautify",
+            speaker=speaker or None,
+            langs=lang or "original",
+        )
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    return {"ok": True, "message": "Download started.", "files": pages}
+
+
+def _clip_file(name: str, text: str, windows: list[dict] | None, start: str, end: str) -> str:
+    if windows is None:
+        return _clip_named(name, text, start, end)
+    filled = [window for window in windows if (window.get("start") or "").strip() or (window.get("end") or "").strip()]
+    if not filled:
+        return text
+    parts = [
+        _clip_named(name, text, (window.get("start") or "").strip(), (window.get("end") or "").strip())
+        for window in filled
+    ]
+    return "\n\n".join(parts)
+
+
+def run_series(
+    files: list[tuple[str, str]],
+    *,
+    title: str,
+    lang: str,
+    kind: str,
+    start: str,
+    end: str,
+    ranges: list[list[dict]] | None = None,
+) -> dict:
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError
+
+    clipped = [
+        (name, _clip_file(name, text, None if ranges is None else ranges[index], start, end))
+        for index, (name, text) in enumerate(files)
+    ]
+    try:
+        if kind == "qlu":
+            from qlu_summary import summarize_transcripts
+        else:
+            from series_summary import summarize_transcripts
+        result = summarize_transcripts(clipped, title=title, lang=lang or "original")
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    warning = str(result.get("warning") or "")
+    return {
+        "ok": True,
+        "message": warning or "Download started.",
+        "files": [
+            {"filename": result["filename"], "html": result["html"]},
+            {"filename": result["markdown_filename"], "text": result["markdown"]},
+        ],
+    }
+
+
+def run_kindle(name: str, text: str, *, title: str, lang: str, start: str, end: str) -> dict:
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError
+    from kindle_html import kindle_reading
+
+    body = _clip_named(name, text, start, end)
+    try:
+        result = kindle_reading(body, source_name=name or "reading.html", title=title or None, lang=lang or "original")
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    return {
+        "ok": True,
+        "message": "Download started.",
+        "files": [{"filename": result["filename"], "html": result["html"]}],
+    }
+
+
+def run_translate(name: str, text: str, *, title: str, lang: str, start: str, end: str) -> dict:
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError
+    from translate_html import translate_reading
+
+    body = _clip_named(name, text, start, end)
+    try:
+        result = translate_reading(body, source_name=name or "reading.html", title=title or None, lang=lang or "en")
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    return {
+        "ok": True,
+        "message": "Download started.",
+        "files": [{"filename": result["filename"], "html": result["html"]}],
+    }
