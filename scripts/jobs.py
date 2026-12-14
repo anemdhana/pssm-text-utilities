@@ -6,6 +6,8 @@ import base64
 import os
 import sys
 import urllib.parse
+import zipfile
+from io import BytesIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -191,6 +193,89 @@ def run_series(
         "files": [
             {"filename": result["filename"], "html": result["html"]},
             {"filename": result["markdown_filename"], "text": result["markdown"]},
+        ],
+    }
+
+
+def _caption_text(video_id: str, title: str) -> str:
+    from download_youtube_captions import (
+        captions_as_text,
+        fetch_captions_yt_dlp,
+        fetch_youtube_captions,
+    )
+
+    try:
+        cues, used_lang = fetch_youtube_captions(video_id, "te")
+    except Exception:
+        cues, used_lang = fetch_captions_yt_dlp(video_id, "te", ROOT / ".yt-dlp-cache" / video_id)
+    text = captions_as_text(cues)
+    if not text.strip():
+        raise ValueError(f"No captions for {title}.")
+    return f"# {title}\n# https://www.youtube.com/watch?v={video_id}\n# language={used_lang}\n\n{text}"
+
+
+def _store_reading(bundle: zipfile.ZipFile, folder: str, index: int, result: dict) -> None:
+    bundle.writestr(f"{folder}/{index:02d}-{result['filename']}", str(result["html"]))
+    bundle.writestr(f"{folder}/{index:02d}-{result['markdown_filename']}", str(result["markdown"]))
+
+
+def run_qlu_month(since_raw: str) -> dict:
+    """Scan Telugu live streams, then write a coverage reading and a 1200–1500 reading."""
+    _need(NEWS_SCRIPTS, "qlu-newsletter-tools")
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError
+    from qlu_month import group_streams, list_streams, parse_since
+    from qlu_summary import summarize_transcripts as summarize_band
+    from series_summary import summarize_transcripts as summarize_coverage
+
+    since = parse_since(since_raw)
+    videos = list_streams(since)
+    if not videos:
+        raise ValueError("No live streams were found from that date.")
+    groups = group_streams(videos)
+    archive = BytesIO()
+    written: list[str] = []
+    problems: list[str] = []
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for index, group in enumerate(groups, start=1):
+            label = group["title"]
+            print(f"QLU {index} of {len(groups)}: {label}", file=sys.stderr, flush=True)
+            files: list[tuple[str, str]] = []
+            try:
+                for video in group["videos"]:
+                    files.append((f"{video['video_id']}.txt", _caption_text(video["video_id"], video["title"])))
+            except (BeautifyError, ValueError, OSError, RuntimeError) as exc:
+                problems.append(f"{label}: {exc}")
+                continue
+            place = "series" if group["kind"] == "series" else "classes"
+            saved = 0
+            for tag, summarize in (("coverage", summarize_coverage), ("band-1200", summarize_band)):
+                try:
+                    result = summarize(files, title=label, lang="original")
+                except (BeautifyError, ValueError, OSError, RuntimeError) as exc:
+                    problems.append(f"{label} ({tag}): {exc}")
+                    continue
+                _store_reading(bundle, f"{tag}/{place}", index, result)
+                saved += 1
+            if saved:
+                written.append(label)
+    if not written:
+        raise ValueError(problems[0] if problems else "The readings could not be written.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    filename = f"qlu-{since.isoformat()}.zip"
+    (OUT / filename).write_bytes(archive.getvalue())
+    names = ", ".join(written)
+    message = f"Wrote {len(written)} classes, each as a coverage reading and a 1200–1500 reading: {names}."
+    if problems:
+        message += " Could not finish " + "; ".join(problems) + "."
+    return {
+        "ok": True,
+        "downloadUrl": f"/download/{urllib.parse.quote(filename)}",
+        "filename": filename,
+        "message": message,
+        "groups": [
+            {"kind": group["kind"], "title": group["title"], "count": len(group["videos"])}
+            for group in groups
         ],
     }
 

@@ -3,19 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PSSM text utilities</title>
+  <title>Text utilities</title>
   <link rel="stylesheet" href="/tools.css">
 </head>
 <body>
   <div class="app">
     <nav class="nav" aria-label="Tools">
-      <p class="brand">PSSM</p>
-      <h1>Text utilities</h1>
-      <a href="#prepare" data-tool="prepare">Prepare</a>
-      <a href="#series" data-tool="series">Series summary</a>
-      <a href="#kindle" data-tool="kindle">Kindle reading</a>
-      <a href="#book" data-tool="book">Kindle reading (Book)</a>
-      <a href="#translate" data-tool="translate">Precise translation</a>
+      <p class="nav-title">Text Utilities</p>
+      <div class="groups" role="tablist" aria-label="Text Utilities">
+        <button type="button" class="on" data-group="pssm" role="tab" aria-selected="true">PSSM</button>
+        <button type="button" data-group="qlu" role="tab" aria-selected="false">QLU</button>
+      </div>
+      <div class="menu" data-group="pssm">
+        <a href="#prepare" data-tool="prepare">Prepare</a>
+        <a href="#series" data-tool="series">Series summary</a>
+        <a href="#kindle" data-tool="kindle">Kindle reading</a>
+        <a href="#book" data-tool="book">Kindle reading (Book)</a>
+        <a href="#translate" data-tool="translate">Precise translation</a>
+      </div>
+      <div class="menu" data-group="qlu" hidden>
+        <a href="#streams" data-tool="streams">From live streams</a>
+        <a href="#qlu" data-tool="qlu">Series summary</a>
+      </div>
     </nav>
     <main>
       <div class="board on" id="prepare">
@@ -120,12 +129,23 @@
       </section>
       </div>
 
+      <section class="tool" id="streams">
+        <h2>From live streams</h2>
+        <p class="sub">Scans the Telugu channel from this date. A title that returns across days becomes one series. A class that stands alone stays on its own. Each one is written twice: a coverage reading, and a card with a Read more of 1200 to 1500 words.</p>
+        <form class="panel" id="qlu-scan-form">
+          <div class="field">
+            <label for="qlu-since">From</label>
+            <input id="qlu-since" name="since" type="date">
+          </div>
+          <div class="row">
+            <button type="submit">Find series and write</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+
       <section class="tool" id="series">
-        <h2>Series summary</h2>
-        <div class="tabs" role="tablist" aria-label="Summary">
-          <button type="button" class="tab on" data-kind="series" role="tab">Series</button>
-          <button type="button" class="tab" data-kind="qlu" role="tab">QLU</button>
-        </div>
+        <h2 id="series-heading">Series summary</h2>
         <p class="sub" id="series-sub">Rephrases each session into a reading and keeps the original context. Length follows the session. Add the transcripts in class order.</p>
         <form class="panel">
           <div class="field">
@@ -359,6 +379,6 @@
       </section>
     </main>
   </div>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=streams"></script>
 </body>
 </html>

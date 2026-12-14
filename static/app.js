@@ -8,7 +8,7 @@
     { el: document.getElementById("book-board"), ids: { book: 1 }, nav: "book" },
   ];
 
-  function show(id) {
+  function show(id, navName) {
     var active = null;
     boards.forEach(function (board) {
       var on = !!board.ids[id];
@@ -19,9 +19,9 @@
       if (active && active.el.contains(section)) return;
       section.classList.toggle("on", !active && section.id === id);
     });
+    var mark = navName || (active ? active.nav : id);
     links.forEach(function (link) {
-      var name = link.getAttribute("data-tool");
-      link.classList.toggle("on", active ? name === active.nav : name === id);
+      link.classList.toggle("on", link.getAttribute("data-tool") === mark);
     });
   }
 
@@ -31,42 +31,122 @@
     qlu: "The card stays within 75 words. The Read more covers every teaching and stays between 1200 and 1500 words. The welcome, the guided meditation, and the closing questions stay out.",
   };
 
-  function setSummaryTab(kind) {
+  function setSummaryKind(kind) {
     summaryKind = kind === "qlu" ? "qlu" : "series";
-    document.querySelectorAll("#series .tabs button").forEach(function (button) {
-      button.classList.toggle("on", button.getAttribute("data-kind") === summaryKind);
-      button.setAttribute("aria-selected", button.getAttribute("data-kind") === summaryKind ? "true" : "false");
-    });
     document.getElementById("series-sub").textContent = summaryCopy[summaryKind];
+  }
+
+  function qluHash(id) {
+    return id === "qlu" || id === "streams";
+  }
+
+  function firstOfMonth() {
+    var now = new Date();
+    var month = String(now.getMonth() + 1).padStart(2, "0");
+    return now.getFullYear() + "-" + month + "-01";
+  }
+
+  function applyGroup(group) {
+    var name = group === "qlu" ? "qlu" : "pssm";
+    document.querySelectorAll(".groups button").forEach(function (button) {
+      var on = button.getAttribute("data-group") === name;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    document.querySelectorAll(".menu").forEach(function (menu) {
+      menu.hidden = menu.getAttribute("data-group") !== name;
+    });
   }
 
   function fromHash() {
     var id = (location.hash || "#prepare").slice(1);
     if (id === "qlu") {
-      show("series");
-      setSummaryTab("qlu");
+      applyGroup("qlu");
+      show("series", "qlu");
+      setSummaryKind("qlu");
       return;
     }
+    if (id === "streams") {
+      applyGroup("qlu");
+      show("streams");
+      return;
+    }
+    applyGroup("pssm");
     if (!document.getElementById(id)) id = "prepare";
     show(id);
-    if (id === "series") setSummaryTab("series");
+    if (id === "series") setSummaryKind("series");
   }
 
   links.forEach(function (link) {
     link.addEventListener("click", function () {
-      show(link.getAttribute("data-tool"));
+      var name = link.getAttribute("data-tool");
+      if (qluHash(name)) {
+        applyGroup("qlu");
+        show(name === "qlu" ? "series" : name, name);
+        if (name === "qlu") setSummaryKind("qlu");
+        return;
+      }
+      applyGroup("pssm");
+      show(name);
+      if (name === "series") setSummaryKind("series");
     });
   });
-  document.querySelectorAll("#series .tabs button").forEach(function (button) {
+  document.querySelectorAll(".groups button").forEach(function (button) {
     button.addEventListener("click", function () {
-      var kind = button.getAttribute("data-kind");
-      var hash = kind === "qlu" ? "#qlu" : "#series";
-      if (location.hash === hash) setSummaryTab(kind);
-      else location.hash = hash;
+      var group = button.getAttribute("data-group");
+      var id = (location.hash || "").slice(1);
+      if (group === "qlu") {
+        if (qluHash(id)) fromHash();
+        else location.hash = "#streams";
+        return;
+      }
+      if (qluHash(id) || !location.hash) location.hash = "#prepare";
+      else fromHash();
     });
   });
   window.addEventListener("hashchange", fromHash);
   fromHash();
+  var sinceInput = document.getElementById("qlu-since");
+  if (sinceInput && !sinceInput.value) sinceInput.value = firstOfMonth();
+  document.getElementById("qlu-scan-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var since = document.getElementById("qlu-since").value;
+    if (!since) {
+      setStatus(form, "Choose a date.", "err");
+      return;
+    }
+    var button = form.querySelector("button");
+    button.disabled = true;
+    var started = Date.now();
+    function paint() {
+      setStatus(form, "Scanning live streams, then writing a coverage reading and a 1200–1500 reading… " + clock(Date.now() - started));
+    }
+    paint();
+    var timer = setInterval(paint, 1000);
+    fetch("/api/qlu-month", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ since: since }),
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (!data.ok) throw new Error(data.error || "The readings could not be written.");
+        setStatus(form, (data.message || "Download started.") + " ", "ok");
+        var link = document.createElement("a");
+        link.href = data.downloadUrl;
+        link.download = data.filename;
+        link.textContent = "Download " + data.filename;
+        form.querySelector(".status").appendChild(link);
+      })
+      .catch(function (error) {
+        setStatus(form, error.message || "The readings could not be written.", "err");
+      })
+      .then(function () {
+        clearInterval(timer);
+        button.disabled = false;
+      });
+  });
 
   function setStatus(form, message, kind) {
     var status = form.querySelector(".status");
@@ -415,13 +495,16 @@
       });
       hidden.value = JSON.stringify(readSeriesRanges(list));
     });
-    document.getElementById("series").querySelector("form").addEventListener("submit", function () {
+    document.getElementById("series-files").form.addEventListener("submit", function () {
       hidden.value = JSON.stringify(readSeriesRanges(list));
     }, true);
   }
 
   function bindUpload(sectionId, url, busy, withWords, useHeld) {
-    document.getElementById(sectionId).querySelector("form").addEventListener("submit", function (event) {
+    var section = document.getElementById(sectionId);
+    var fileInput = section.querySelector('input[type="file"]');
+    var form = fileInput && fileInput.form ? fileInput.form : section.querySelector("form");
+    form.addEventListener("submit", function (event) {
       event.preventDefault();
       var form = event.currentTarget;
       var input = form.querySelector('input[type="file"]');

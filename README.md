@@ -15,7 +15,7 @@ Put `GEMINI_API_KEY` in `.env` in this folder, or leave the key in `pssm-self-kn
 | Captions | YouTube video or playlist, timed text, Telugu, English, or auto |
 | Clip transcript | Keep lines from a start time up to an end time |
 | Beautify | Format or beautify a transcript. Original, English, or Hindi |
-| Series summary | Card and Read more. The QLU tab writes the Quantum Life University card and Read more |
+| Series summary | Card and Read more. PSSM rephrases the session. QLU, in its own menu, writes the Quantum Life University card and Read more |
 | Kindle reading | Rephrase HTML, or clip, beautify, and write the Kindle reading from a transcript |
 | Kindle reading (Book) | The same reading as a Word book: title page, introduction, and contents. Several transcripts become chapters. Edit the file in Google Drive, then export a PDF |
 | Precise translation | Close translation into English, Hindi, or Telugu |

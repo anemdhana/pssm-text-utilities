@@ -27,6 +27,7 @@ from scripts.jobs import (
     run_kindle_book,
     run_kindle_book_from_transcripts,
     run_kindle_from_transcript,
+    run_qlu_month,
     run_series,
     run_translate,
 )
@@ -230,6 +231,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/captions":
                 self._send_json(200, run_captions(_json_body(self)))
+                return
+            if path == "/api/qlu-month":
+                body = _json_body(self)
+                self._send_json(200, run_qlu_month(str(body.get("since") or "")))
                 return
             fields, uploads = _parse_multipart(self)
             texts = _text_files(uploads)

@@ -41,20 +41,40 @@ body {
   border-right: 1px solid var(--line);
 }
 
-.brand {
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold);
-  font-weight: 600;
-  margin: 0 0 0.15rem;
+.nav-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--heading);
 }
 
-.nav h1 {
-  font-size: 1.05rem;
-  margin: 0 0 0.8rem;
+.groups {
+  display: flex;
+  gap: 0.15rem;
+  margin: 0 0 0.85rem;
+  padding: 0.15rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.groups button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  background: transparent;
   color: var(--heading);
-  font-weight: 700;
+  border-color: transparent;
+  border-radius: 6px;
+  padding: 0.28rem 0.35rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.groups button.on {
+  background: var(--heading);
+  color: #fffdf8;
+  border-color: transparent;
 }
 
 .nav a {
@@ -207,6 +227,7 @@ button.step:disabled { opacity: 0.35; }
 
 select,
 input[type="text"],
+input[type="date"],
 input[type="file"] {
   width: 100%;
   border: 1px solid var(--line);
@@ -268,7 +289,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     overflow: auto;
     z-index: 2;
   }
-  .nav .brand, .nav h1 { display: none; }
+  .nav-title { margin: 0; white-space: nowrap; font-size: 0.85rem; }
+  .groups { margin: 0; flex: 0 0 auto; }
+  .groups button { width: auto; white-space: nowrap; padding: 0.28rem 0.55rem; }
+  .menu:not([hidden]) { display: flex; gap: 0.35rem; }
   .nav a { white-space: nowrap; margin: 0; }
   .grid, .board { grid-template-columns: 1fr; }
 }
