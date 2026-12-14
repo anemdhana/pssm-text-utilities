@@ -17,7 +17,19 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from scripts.jobs import OUT, load_env, run_beautify, run_captions, run_clip, run_kindle, run_series, run_translate
+from scripts.jobs import (
+    OUT,
+    load_env,
+    run_beautify,
+    run_captions,
+    run_clip,
+    run_kindle,
+    run_kindle_book,
+    run_kindle_book_from_transcripts,
+    run_kindle_from_transcript,
+    run_series,
+    run_translate,
+)
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -275,6 +287,42 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/kindle":
                 name, text = texts[0]
                 self._send_json(200, run_kindle(name, text, title=title, lang=lang or "original", start=start, end=end))
+                return
+            if path == "/api/kindle-book":
+                name, text = texts[0]
+                self._send_json(200, run_kindle_book(name, text, title=title, lang=lang or "original", start=start, end=end))
+                return
+            if path == "/api/kindle-book-from":
+                self._send_json(
+                    200,
+                    run_kindle_book_from_transcripts(
+                        texts,
+                        title=title,
+                        lang=lang or "original",
+                        mode=fields.get("mode") or "beautify",
+                        speaker=fields.get("speaker") or "",
+                        start=start,
+                        end=end,
+                        ranges=_series_ranges(fields.get("ranges") or "", len(texts)),
+                    ),
+                )
+                return
+            if path == "/api/kindle-from":
+                name, text = texts[0]
+                self._send_json(
+                    200,
+                    run_kindle_from_transcript(
+                        name,
+                        text,
+                        title=title,
+                        lang=lang or "original",
+                        mode=fields.get("mode") or "beautify",
+                        speaker=fields.get("speaker") or "",
+                        start=start,
+                        end=end,
+                        ranges=_clip_windows(fields.get("ranges") or ""),
+                    ),
+                )
                 return
             if path == "/api/translate":
                 name, text = texts[0]

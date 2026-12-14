@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import sys
 import urllib.parse
@@ -209,6 +210,132 @@ def run_kindle(name: str, text: str, *, title: str, lang: str, start: str, end: 
         "message": "Download started.",
         "files": [{"filename": result["filename"], "html": result["html"]}],
     }
+
+
+def run_kindle_from_transcript(
+    name: str,
+    text: str,
+    *,
+    title: str,
+    lang: str,
+    mode: str,
+    speaker: str,
+    start: str,
+    end: str,
+    ranges: list[dict] | None = None,
+) -> dict:
+    """Clip the transcript, beautify it, then shape that reading for Kindle."""
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError, beautify_downloads
+    from kindle_html import kindle_reading
+
+    body = _clip_file(name, text, ranges, start, end)
+    try:
+        pages = beautify_downloads(
+            body,
+            name or "reading.txt",
+            mode=mode or "beautify",
+            speaker=speaker or None,
+            langs=lang or "original",
+        )
+        shaped = kindle_reading(
+            pages[0]["html"],
+            source_name=pages[0]["filename"],
+            title=title or None,
+            lang="original",
+        )
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    return {
+        "ok": True,
+        "message": "Download started.",
+        "files": [{"filename": shaped["filename"], "html": shaped["html"]}],
+    }
+
+
+def _book_file(title: str, chapters: list[dict], lang: str) -> dict:
+    from beautify_reading import BeautifyError
+    from book_docx import book_filename, build_book, introduction_for
+
+    try:
+        introduction = introduction_for(title, chapters, lang)
+        data = build_book(title, chapters, introduction, lang)
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    return {
+        "ok": True,
+        "message": "Download started.",
+        "files": [{
+            "filename": book_filename(title),
+            "docx": base64.b64encode(data).decode("ascii"),
+        }],
+    }
+
+
+def _as_chapter(fragment: str, source_name: str, book_title: str) -> dict:
+    from book_docx import chapter_heading
+
+    heading, skip = chapter_heading(fragment, source_name, book_title)
+    return {"title": heading, "html": fragment, "source": source_name, "skip": skip}
+
+
+def run_kindle_book(name: str, text: str, *, title: str, lang: str, start: str, end: str) -> dict:
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError
+    from kindle_html import kindle_reading
+
+    body = _clip_named(name, text, start, end)
+    try:
+        shaped = kindle_reading(body, source_name=name or "reading.html", title=title or None, lang=lang or "original")
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    book_title = (title or "").strip() or shaped["title"]
+    return _book_file(book_title, [_as_chapter(shaped["fragment"], name or "reading.html", book_title)], shaped["lang"])
+
+
+def run_kindle_book_from_transcripts(
+    files: list[tuple[str, str]],
+    *,
+    title: str,
+    lang: str,
+    mode: str,
+    speaker: str,
+    start: str,
+    end: str,
+    ranges: list[list[dict]] | None = None,
+) -> dict:
+    """Clip each transcript, beautify it, shape a chapter, then write one Word book."""
+    _need(SELF_SCRIPTS, "pssm-self-knowledge")
+    from beautify_reading import BeautifyError, beautify_downloads
+    from kindle_html import kindle_reading
+
+    chapters = []
+    book_title = (title or "").strip()
+    try:
+        for index, (name, text) in enumerate(files):
+            windows = None if ranges is None else ranges[index]
+            body = _clip_file(name, text, windows, start, end)
+            pages = beautify_downloads(
+                body,
+                name or "reading.txt",
+                mode=mode or "beautify",
+                speaker=speaker or None,
+                langs=lang or "original",
+            )
+            shaped = kindle_reading(
+                pages[0]["html"],
+                source_name=pages[0]["filename"],
+                title=None,
+                lang="original",
+            )
+            if not book_title:
+                book_title = shaped["title"]
+            chapters.append(_as_chapter(shaped["fragment"], name, book_title))
+    except BeautifyError as exc:
+        raise ValueError(str(exc)) from exc
+    if not book_title:
+        book_title = "Reading"
+    return _book_file(book_title, chapters, lang or "original")
 
 
 def run_translate(name: str, text: str, *, title: str, lang: str, start: str, end: str) -> dict:

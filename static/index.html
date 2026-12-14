@@ -14,6 +14,7 @@
       <a href="#prepare" data-tool="prepare">Prepare</a>
       <a href="#series" data-tool="series">Series summary</a>
       <a href="#kindle" data-tool="kindle">Kindle reading</a>
+      <a href="#book" data-tool="book">Kindle reading (Book)</a>
       <a href="#translate" data-tool="translate">Precise translation</a>
     </nav>
     <main>
@@ -157,8 +158,9 @@
         </form>
       </section>
 
+      <div class="board pair" id="kindle-board">
       <section class="tool" id="kindle">
-        <h2>Kindle reading</h2>
+        <h2>1. HTML reading</h2>
         <p class="sub">Rephrase an HTML reading with a heading for each teaching. Every concept stays. English or Hindi translates; original keeps the source language.</p>
         <form class="panel">
           <div class="field">
@@ -193,6 +195,131 @@
           </div>
         </form>
       </section>
+      <section class="tool" id="kindle-from">
+        <h2>2. From a transcript</h2>
+        <p class="sub">Clip the file, beautify it, then write the Kindle reading. Leave a time blank to keep that side. Times look like 12:40 or 1:02:05.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="kindle-from-file">Transcript</label>
+            <input id="kindle-from-file" name="file" type="file" accept=".txt,.vtt,.srt,.html,.htm,text/plain">
+          </div>
+          <div class="field" id="kindle-from-ranges"></div>
+          <input id="kindle-from-ranges-json" name="ranges" type="hidden" value="">
+          <div class="grid field">
+            <div>
+              <label for="kindle-from-mode">Beautify</label>
+              <select id="kindle-from-mode" name="mode">
+                <option value="format">Format</option>
+                <option value="beautify" selected>Beautify</option>
+              </select>
+            </div>
+            <div>
+              <label for="kindle-from-lang">Language</label>
+              <select id="kindle-from-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="kindle-from-speaker">Speaker <span>(optional)</span></label>
+            <input id="kindle-from-speaker" name="speaker" type="text" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="kindle-from-title">Title <span>(optional)</span></label>
+            <input id="kindle-from-title" name="title" type="text" placeholder="e.g. Morning class" autocomplete="off">
+          </div>
+          <div class="row">
+            <button type="submit">Kindle reading</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+      </div>
+
+      <div class="board pair" id="book-board">
+      <section class="tool" id="book">
+        <h2>1. HTML reading</h2>
+        <p class="sub">Rephrase an HTML reading into a Word book. The file has a title page, an introduction, and a table of contents, then the reading. The page is 6 by 9 inches. Edit the file in Google Drive, then export a PDF.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="book-file">HTML reading</label>
+            <input id="book-file" name="file" type="file" accept=".html,.htm,.txt,.vtt,.srt,text/html">
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="book-title">Book title <span>(optional)</span></label>
+              <input id="book-title" name="title" type="text" placeholder="e.g. Morning class" autocomplete="off">
+            </div>
+            <div>
+              <label for="book-lang">Language</label>
+              <select id="book-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+            <div>
+              <label for="book-start">Start time</label>
+              <input id="book-start" name="start" type="text" placeholder="optional" autocomplete="off">
+            </div>
+            <div>
+              <label for="book-end">End time</label>
+              <input id="book-end" name="end" type="text" placeholder="optional" autocomplete="off">
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit">Write the book</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="tool" id="book-from">
+        <h2>2. From transcripts</h2>
+        <p class="sub">Add the transcripts in order. Each file is clipped, beautified, and written as a chapter. The book adds a title page, an introduction, and a table of contents. Leave a time blank to keep that side.</p>
+        <form class="panel">
+          <div class="field">
+            <label for="book-files">Transcripts, in chapter order</label>
+            <input id="book-files" name="files" type="file" accept=".txt,.vtt,.srt,.html,.htm,text/plain" multiple>
+          </div>
+          <div class="field">
+            <p class="hint">Start and end for each file. ↑ and ↓ change the chapter order. + adds another span. − removes it.</p>
+            <div id="book-ranges"></div>
+            <input id="book-ranges-json" name="ranges" type="hidden" value="">
+          </div>
+          <div class="grid field">
+            <div>
+              <label for="book-from-mode">Beautify</label>
+              <select id="book-from-mode" name="mode">
+                <option value="format">Format</option>
+                <option value="beautify" selected>Beautify</option>
+              </select>
+            </div>
+            <div>
+              <label for="book-from-lang">Language</label>
+              <select id="book-from-lang" name="lang">
+                <option value="original" selected>Original</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="book-from-speaker">Speaker <span>(optional)</span></label>
+            <input id="book-from-speaker" name="speaker" type="text" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="book-from-title">Book title</label>
+            <input id="book-from-title" name="title" type="text" placeholder="Book title" autocomplete="off">
+          </div>
+          <div class="row">
+            <button type="submit">Write the book</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+      </section>
+      </div>
 
       <section class="tool" id="translate">
         <h2>Precise translation</h2>

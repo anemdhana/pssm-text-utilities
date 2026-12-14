@@ -2,19 +2,26 @@
   var links = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
   var tools = Array.prototype.slice.call(document.querySelectorAll(".tool"));
 
-  var board = document.getElementById("prepare");
-  var home = { prepare: 1, captions: 1, clip: 1, beautify: 1 };
+  var boards = [
+    { el: document.getElementById("prepare"), ids: { prepare: 1, captions: 1, clip: 1, beautify: 1 }, nav: "prepare" },
+    { el: document.getElementById("kindle-board"), ids: { kindle: 1 }, nav: "kindle" },
+    { el: document.getElementById("book-board"), ids: { book: 1 }, nav: "book" },
+  ];
 
   function show(id) {
-    var onBoard = !!home[id];
-    board.classList.toggle("on", onBoard);
+    var active = null;
+    boards.forEach(function (board) {
+      var on = !!board.ids[id];
+      board.el.classList.toggle("on", on);
+      if (on) active = board;
+    });
     tools.forEach(function (section) {
-      if (board.contains(section)) return;
-      section.classList.toggle("on", !onBoard && section.id === id);
+      if (active && active.el.contains(section)) return;
+      section.classList.toggle("on", !active && section.id === id);
     });
     links.forEach(function (link) {
       var name = link.getAttribute("data-tool");
-      link.classList.toggle("on", onBoard ? name === "prepare" : name === id);
+      link.classList.toggle("on", active ? name === active.nav : name === id);
     });
   }
 
@@ -67,6 +74,13 @@
     status.className = "status" + (kind ? " " + kind : "");
   }
 
+  function bytesFromBase64(value) {
+    var binary = atob(value);
+    var bytes = new Uint8Array(binary.length);
+    for (var index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  }
+
   function download(name, content, type) {
     var blob = new Blob([content], { type: type });
     var url = URL.createObjectURL(blob);
@@ -81,7 +95,8 @@
 
   function saveFiles(files) {
     (files || []).forEach(function (file) {
-      if (file.html) download(file.filename, file.html, "text/html;charset=utf-8");
+      if (file.docx) download(file.filename, bytesFromBase64(file.docx), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+      else if (file.html) download(file.filename, file.html, "text/html;charset=utf-8");
       else if (file.text) download(file.filename, file.text, "text/plain;charset=utf-8");
     });
   }
@@ -266,13 +281,103 @@
     });
   }
 
-  function bindClipTimes() {
-    var block = document.getElementById("clip-ranges");
-    var hidden = document.getElementById("clip-ranges-json");
+  function bindRangeBlock(blockId, hiddenId, formId) {
+    var block = document.getElementById(blockId);
+    var hidden = document.getElementById(hiddenId);
     block.appendChild(makeRange(block, "", ""));
     syncRangeButtons(block);
-    document.getElementById("clip").querySelector("form").addEventListener("submit", function () {
+    document.getElementById(formId).querySelector("form").addEventListener("submit", function () {
       hidden.value = JSON.stringify(readWindows(block));
+    }, true);
+  }
+
+  function bindClipTimes() {
+    bindRangeBlock("clip-ranges", "clip-ranges-json", "clip");
+  }
+
+  function syncMoveButtons(list) {
+    var blocks = list.querySelectorAll(".file-times");
+    Array.prototype.forEach.call(blocks, function (block, index) {
+      var up = block.querySelector(".step.up");
+      var down = block.querySelector(".step.down");
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === blocks.length - 1;
+    });
+  }
+
+  function moveBlock(list, block, direction) {
+    var sibling = direction < 0 ? block.previousElementSibling : block.nextElementSibling;
+    if (!sibling || !sibling.classList.contains("file-times")) return;
+    if (direction < 0) list.insertBefore(block, sibling);
+    else list.insertBefore(sibling, block);
+    syncMoveButtons(list);
+  }
+
+  function bindBookTimes() {
+    var input = document.getElementById("book-files");
+    var list = document.getElementById("book-ranges");
+    var hidden = document.getElementById("book-ranges-json");
+    input.addEventListener("change", function () {
+      var previous = Array.prototype.map.call(list.querySelectorAll(".file-times"), function (block) {
+        return {
+          name: block.getAttribute("data-name"),
+          file: block._file || null,
+          ranges: Array.prototype.map.call(block.querySelectorAll(".range"), function (row) {
+            return {
+              start: row.querySelector("[data-start]").value,
+              end: row.querySelector("[data-end]").value,
+            };
+          }),
+        };
+      });
+      var kept = previous.slice();
+      list.textContent = "";
+      Array.prototype.forEach.call(input.files || [], function (file) {
+        var match = -1;
+        kept.some(function (item, index) {
+          if (item.file === file || item.name === file.name) {
+            match = index;
+            return true;
+          }
+          return false;
+        });
+        var saved = match >= 0 ? kept.splice(match, 1)[0].ranges : null;
+        var block = document.createElement("div");
+        block.className = "file-times";
+        block.setAttribute("data-name", file.name);
+        block._file = file;
+        var head = document.createElement("div");
+        head.className = "file-head";
+        var title = document.createElement("p");
+        title.className = "name";
+        title.textContent = file.name;
+        var up = document.createElement("button");
+        up.type = "button";
+        up.className = "step up";
+        up.textContent = "\u2191";
+        up.setAttribute("aria-label", "Move this transcript up");
+        up.addEventListener("click", function () { moveBlock(list, block, -1); });
+        var down = document.createElement("button");
+        down.type = "button";
+        down.className = "step down";
+        down.textContent = "\u2193";
+        down.setAttribute("aria-label", "Move this transcript down");
+        down.addEventListener("click", function () { moveBlock(list, block, 1); });
+        head.appendChild(title);
+        head.appendChild(up);
+        head.appendChild(down);
+        block.appendChild(head);
+        (saved && saved.length ? saved : [{ start: "", end: "" }]).forEach(function (range) {
+          block.appendChild(makeRange(block, range.start, range.end));
+        });
+        syncRangeButtons(block);
+        list.appendChild(block);
+      });
+      syncMoveButtons(list);
+      hidden.value = JSON.stringify(readSeriesRanges(list));
+    });
+    document.getElementById("book-from").querySelector("form").addEventListener("submit", function () {
+      hidden.value = JSON.stringify(readSeriesRanges(list));
     }, true);
   }
 
@@ -352,6 +457,12 @@
         paint();
         var timer = setInterval(paint, 1000);
         var body = new FormData(form);
+        if (sectionId === "book-from") {
+          body.delete("files");
+          Array.prototype.forEach.call(document.querySelectorAll("#book-ranges .file-times"), function (block) {
+            if (block._file) body.append("files", block._file, block._file.name);
+          });
+        }
         if (shared || outsideFile) body.delete("file");
         if (shared) {
           body.append("file", new Blob([shared.text], { type: "text/plain;charset=utf-8" }), shared.name);
@@ -392,6 +503,11 @@
   bindUpload("series", function () {
     return summaryKind === "qlu" ? "/api/qlu" : "/api/series";
   }, "Summarizing…");
+  bindRangeBlock("kindle-from-ranges", "kindle-from-ranges-json", "kindle-from");
   bindUpload("kindle", "/api/kindle", "Shaping the reading…");
+  bindUpload("kindle-from", "/api/kindle-from", "Clipping, beautifying, then writing the Kindle reading…", true);
+  bindBookTimes();
+  bindUpload("book", "/api/kindle-book", "Writing the book…");
+  bindUpload("book-from", "/api/kindle-book-from", "Clipping, beautifying, then writing the book…", true);
   bindUpload("translate", "/api/translate", "Translating…");
 })();

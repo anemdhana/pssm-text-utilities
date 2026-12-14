@@ -91,6 +91,7 @@ main:has(.board.on) {
 }
 
 .board.on { display: grid; }
+.board.pair { grid-template-columns: 1fr 1fr; }
 
 .board .tool { display: block; }
 
@@ -172,6 +173,13 @@ label {
 }
 
 .file-times { margin-top: 0.7rem; }
+
+.file-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.1rem 2.1rem;
+  gap: 0.4rem;
+  align-items: center;
+}
 
 .file-times .name {
   margin: 0;
